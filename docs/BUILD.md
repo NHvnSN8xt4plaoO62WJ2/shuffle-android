@@ -38,6 +38,10 @@ The first build creates `shuffle.p12` and `key.dpapi` in the output directory. P
 
 A local build has its own signing identity. Android will reject it as an update to a GitHub release signed with a different certificate. Use a separate device or emulator for development. Uninstalling the release removes its local data.
 
+## Test the optional HTTP 400 retry
+
+With Node.js 22 installed, run `node --test mobile/tests/retry.test.js`. The tests use simulated responses and make no network requests. They cover the upload contents, cancellation, URL checks and invalid CSV data.
+
 ## Test on Android
 
 The instrumentation suite requires Android 9 or later and a network connection. It opens real FapTap pages, uses an isolated key, database and browser profile, and simulates device responses. Use a dedicated test device. The test restarts Shuffle.
@@ -49,6 +53,6 @@ $adb = "$env:ANDROID_HOME/platform-tools/adb.exe"
 & $adb shell am instrument -w net.ftshuffle.app/.PhoneCheck
 ```
 
-Look for `INSTRUMENTATION_RESULT: result=PASS`. The suite covers the queue limit, concurrent picks, database migration, filters, duplicate prevention, favorites, gestures, error handling, background loading and switching players. It cannot certify physical synchronization with a Handy.
+Look for `INSTRUMENTATION_RESULT: result=PASS`. The suite covers the queue limit, concurrent picks, database migration, filters, duplicate prevention, favorites, gestures, error handling, background loading and switching players. A six-second silent WebM fixture with an audio track checks real WebView autoplay, manual pause and seeking after a simulated setup. The test asset is included only in QA builds. These tests cannot certify physical synchronization with a Handy.
 
 After testing, install your own release build again with `adb install -r ./build/Shuffle-release.apk`. Only distribute the signed release APK. Never publish a QA APK or the contents of the build directory.
