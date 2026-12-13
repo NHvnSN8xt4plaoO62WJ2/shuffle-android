@@ -47,7 +47,9 @@ $manifest = Get-Content -Raw -Encoding UTF8 "$PSScriptRoot/AndroidManifest.xml"
 if($QA){ $manifest = $manifest.Replace('</manifest>', '<instrumentation android:name=".PhoneCheck" android:targetPackage="net.ftshuffle.app" /></manifest>') }
 [IO.File]::WriteAllText("$out/AndroidManifest.xml",$manifest)
 Invoke-BuildTool "$tools/aapt2.exe" compile --dir "$PSScriptRoot/res" -o "$out/resources.zip"
-Invoke-BuildTool "$tools/aapt2.exe" link -I $android --manifest "$out/AndroidManifest.xml" --java "$out/gen" -o "$out/base.apk" "$out/resources.zip"
+$assets = @()
+if ($QA) { $assets=@('-A',"$PSScriptRoot/qa/assets") }
+Invoke-BuildTool "$tools/aapt2.exe" link -I $android --manifest "$out/AndroidManifest.xml" --java "$out/gen" @assets -o "$out/base.apk" "$out/resources.zip"
 $roots=@("$out/gen","$PSScriptRoot/src")
 if ($QA) { $roots+="$PSScriptRoot/qa"; $roots+="$PSScriptRoot/tests" }
 $src=Get-ChildItem -Path $roots -Recurse -Filter '*.java' | Select-Object -ExpandProperty FullName
