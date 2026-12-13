@@ -1,0 +1,38 @@
+# Android build output and local configuration
+apk/
+build/
+out/
+.gradle/
+.idea/
+local.properties
+*.apk
+*.aab
+*.idsig
+*.dex
+*.class
+*.jar
+*.aar
+*.iml
+*.log
+
+# Signing material and developer secrets
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.dpapi
+*.pem
+*.key
+.env
+.env.*
+secrets/
+key.properties
+
+# Local WebView and player data
+*.db
+*.db-*
+*.sqlite*
+app_webview*/
+shared_prefs/
+.DS_Store
+Thumbs.db
