@@ -1,0 +1,12 @@
+<resources>
+    <color name="ink">#13121C</color>
+    <style name="Shuffle" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">#C5ADFF</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+</resources>
