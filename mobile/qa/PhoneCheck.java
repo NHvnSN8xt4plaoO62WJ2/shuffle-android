@@ -231,7 +231,7 @@ public final class PhoneCheck extends Instrumentation {
     }
     private void fixture(ViewerActivity viewer,String selected,boolean good)throws Exception{
         String url="https://faptap.net/v/"+selected;
-        String html="<html><body><main><div><video id='player'></video>"
+        String html="<html><style>body{background:#13121c;color:white}video{opacity:0}div::after{content:'Shuffle player test';position:fixed;inset:45% 0;text-align:center}</style><body><main><div><video id='player'></video>"
                 +(good?"":"<p>Failed to prepare video</p>")
                 +"</div></main><script>const video=document.querySelector('video');"
                 +"Object.defineProperties(video,{readyState:{value:4},duration:{value:40},videoWidth:{value:640},currentTime:{value:30,writable:true}});"
@@ -245,6 +245,58 @@ public final class PhoneCheck extends Instrumentation {
             for(int i=0;i<35 && covered(viewer);i++)Thread.sleep(100);
             must(!covered(viewer),"accepted setup stayed hidden");
         }
+    }
+    private String evaluate(ViewerActivity viewer,String code)throws Exception{
+        AtomicReference<String> result=new AtomicReference<>();
+        CountDownLatch done=new CountDownLatch(1);
+        runOnMainSync(()->viewer.web.evaluateJavascript(code,r->{result.set(r);done.countDown();}));
+        must(done.await(3,TimeUnit.SECONDS),"player evaluation timed out");
+        return result.get();
+    }
+    private void checkAutoplay(ViewerActivity viewer,Bundle out)throws Exception{
+        Prefs prefs=new Prefs(viewer);
+        prefs.store.edit().putBoolean("autoplay",true).commit();
+        try {
+            String data;
+            try(java.io.InputStream in=viewer.getAssets().open("silent.webm");
+                java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream()){
+                byte[] buffer=new byte[4096];
+                for(int n;(n=in.read(buffer))!=-1;)bytes.write(buffer,0,n);
+                data=android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP);
+            }
+            String html="<html><body style='background:#13121c;color:white'><div>Shuffle playback test"
+                +"<video id='player' playsinline preload='auto' src='data:video/webm;base64,"+data+"'></video></div>"
+                +"<script>window.starts=[];window.attempt='none';player.onplay=()=>starts.push(player.currentTime);"
+                +"player.play=function(){attempt='play';return HTMLMediaElement.prototype.play.call(this).catch(e=>{attempt=e.name;throw e})};"
+                +"console.log('"+PreparationTest.CONNECTED+"');</script></body></html>";
+            String before=viewer.getIntent().getStringExtra("selected");
+            runOnMainSync(()->viewer.advance.performClick());
+            for(int i=0;i<80&&before.equals(viewer.getIntent().getStringExtra("selected"));i++)Thread.sleep(50);
+            String id=viewer.getIntent().getStringExtra("selected");
+            must(!before.equals(id),"autoplay Next transition");
+            String url="https://faptap.net/v/"+id;
+            runOnMainSync(()->viewer.web.loadDataWithBaseURL(url,html,"text/html","UTF-8",url));
+            for(int i=0;i<50 && !"true".equals(evaluate(viewer,"!!window.starts&&player.readyState>=2"));i++)Thread.sleep(100);
+            evaluate(viewer,"player.play()");
+            Thread.sleep(250);
+            must("true".equals(evaluate(viewer,"!!window.starts&&player.readyState>=2&&player.paused&&!starts.length")) && covered(viewer),"played before setup");
+            evaluate(viewer,"console.log('"+PreparationTest.SETUP+"')");
+            for(int i=0;i<50 && !"true".equals(evaluate(viewer,"player.currentTime>0.15&&!player.paused"));i++)Thread.sleep(100);
+            String actual=evaluate(viewer,"[starts.length,starts[0]<0.1,player.currentTime>0.15,!player.paused,!player.muted]");
+            must("[1,true,true,true,true]".equals(actual) && !covered(viewer),"autoplay state "+actual+
+                evaluate(viewer,"[attempt,document.hidden,!!window.__shuffleRelease,player.readyState,player.currentTime]"));
+            evaluate(viewer,"player.pause();player.currentTime=2");
+            Thread.sleep(1500);
+            must("true".equals(evaluate(viewer,"player.paused&&starts.length===1&&Math.abs(player.currentTime-2)<0.1")),"pause or seek overridden");
+            out.putBoolean("verified_autoplay_and_manual_pause",true);
+            runOnMainSync(()->viewer.siteMessage("[Shuffle] ended"));
+            evaluate(viewer,"player.play()");
+            Thread.sleep(350);
+            runOnMainSync(()->viewer.advance.performClick());
+            Thread.sleep(3800);
+            must(covered(viewer)&&id.equals(viewer.getIntent().getStringExtra("selected")),"advanced without stop confirmation");
+            out.putBoolean("missing_stop_blocks_autoplay",true);
+        } finally {prefs.store.edit().putBoolean("autoplay",false).commit();}
     }
     private void checkEnd(ViewerActivity viewer,String first,History saved,Bundle out)throws Exception{
         Prefs p=new Prefs(viewer);
@@ -390,6 +442,8 @@ public final class PhoneCheck extends Instrumentation {
                 if(round==4){
                     checkPrevious(viewer,first,failed,saved,out);
                     checkEnd(viewer,first,saved,out);
+                    checkAutoplay(viewer,out);
+                    used.add(viewer.getIntent().getStringExtra("selected"));
                     break;
                 }
                 int minimum=round==1?6:3;
