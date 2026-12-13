@@ -14,9 +14,11 @@ final class Prefs {
     boolean variety(){return store.getBoolean("variety",true);}
     boolean learned(){return store.getBoolean("learned",true);}
     boolean next(){return store.getBoolean("auto",false);}
+    boolean autoplay(){return store.getBoolean("autoplay",false);}
     boolean preload(){return store.getBoolean("preload",true);}
     boolean clean(){return store.getBoolean("clean",true);}
     boolean reconnect(){return store.getBoolean("reconnect",true);}
+    boolean retryCsv(){return store.getBoolean("retryCsv",false);}
     String likes(){return store.getString("likes","");}
     String avoid(){return store.getString("avoid","");}
 

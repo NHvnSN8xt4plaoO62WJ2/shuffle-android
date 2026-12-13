@@ -4,11 +4,17 @@ import java.util.Locale;
 
 final class Preparation {
     enum Decision { WAIT, GATE, SHOW, SKIP, CONNECT, RETRY }
-    private long started, firstError=-1, playable=-1;
-    private boolean connected, prepared, offline, broken, service, binding, revealed;
+    private long started, firstError=-1, playable=-1, emptySince=-1;
+    private boolean connected, prepared, offline, broken, service, binding, revealed, negotiating;
     private int frames;
 
     Preparation(long now){ started=now; }
+    void retryScript(long now){
+        started=now;
+        binding=negotiating=true;
+        prepared=false;
+        firstError=-1;
+    }
     void unavailable(){service=true;}
     void reject(){broken=true;}
     boolean verified(){return prepared;}
@@ -41,6 +47,7 @@ final class Preparation {
                 }
             } else if(line.contains(" url=/hssp/setup ")){
                 binding=true;
+                negotiating=false;
                 if(response.contains("\"error\"")) problem(response,now);
                 else if(response.contains("\"play_state\":") || response.contains("\"points\":")
                         || response.contains("\"success\":true")){
@@ -50,8 +57,13 @@ final class Preparation {
         } else if(line.startsWith("[Player] Handy:") && line.toLowerCase(Locale.ROOT).matches(".*(disconnected|not connected|device offline).*")){
             offline=true;prepared=false;
         } else if(line.startsWith("[Player] Handy: failed to prepare script")){
-            // FapTap can try the old API while switching firmware v4 to v3.
-            if(!line.contains("Using native API v3 control path"))problem(line,now);
+            // FapTap tries preparation before it finishes checking the firmware.
+            if(line.contains("Compatibility not checked yet") || line.contains("Using native API v3 control path")){
+                if(!prepared){binding=true;negotiating=true;firstError=-1;}
+            } else {
+                negotiating=false;
+                problem(line,now);
+            }
         } else if(line.startsWith("[Player] Failed to load script actions")){
             if(line.contains("Failed to fetch script"))broken=true;
             else if(firstError<0)firstError=now;
@@ -73,6 +85,7 @@ final class Preparation {
     }
 
     Decision decide(String status,boolean saved,long now){
+        if(!"empty".equals(status) || !prepared)emptySince=-1;
         if("gate".equals(status)){
             started=now;
             return Decision.GATE;
@@ -80,7 +93,11 @@ final class Preparation {
         if(service)return Decision.RETRY;
         if(offline)return Decision.CONNECT;
         if(broken)return Decision.SKIP;
-        if("source".equals(status) || "failed".equals(status)){
+        if(prepared && "empty".equals(status)){
+            if(emptySince<0)emptySince=now;
+            if(now-emptySince>=5000)return Decision.SKIP;
+        }
+        if("source".equals(status) || ("failed".equals(status) && !negotiating)){
             if(firstError<0)firstError=now;
         } else if(prepared && "media".equals(status)) firstError=-1;
         if(firstError>=0 && now-firstError>=1800)return Decision.SKIP;
@@ -97,7 +114,7 @@ final class Preparation {
         if(!bound() && !saved && age>=4500)return Decision.CONNECT;
         if(age>=26000){
             if(!bound())return Decision.CONNECT;
-            if(!prepared && "media".equals(status))return Decision.RETRY;
+            if(!prepared && (negotiating || "media".equals(status)))return Decision.RETRY;
             return Decision.SKIP;
         }
         return Decision.WAIT;

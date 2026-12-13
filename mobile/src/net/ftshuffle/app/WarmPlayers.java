@@ -14,7 +14,7 @@ final class WarmPlayers {
     private boolean unsupported;
     private int peak;
     // Defer the site's own device handshake until the existing player has stopped.
-    private static final String HOLD=PlayerPage.HOLD+"(()=>{if(top!==window)return;"
+    private static final String HOLD="(()=>{if(top!==window)return;"
         +"let start;const live=new Promise(ok=>start=ok),nativeFetch=window.fetch;"
         +"const wait=async function(r,init){const u=new URL(typeof r==='string'?r:r.url||r,location.href);"
         +"if(u.host.endsWith('handyfeeling.com')||u.pathname.startsWith('/api/handy/')||u.pathname.endsWith('/view'))await live;"
@@ -71,7 +71,8 @@ final class WarmPlayers {
             view.setWebChromeClient(new WebChromeClient(){
                 @Override public boolean onConsoleMessage(ConsoleMessage msg){return true;}
             });
-            script=WebViewCompat.addDocumentStartJavaScript(view,HOLD,Collections.singleton(SITE));
+            script=WebViewCompat.addDocumentStartJavaScript(view,PlayerPage.startup(view)+HOLD,Collections.singleton(SITE));
+            if(new Prefs(view.getContext()).autoplay())s.setMediaPlaybackRequiresUserGesture(false);
             host.addView(view,0,new FrameLayout.LayoutParams(-1,-1));
             view.loadUrl(SITE+"/v/"+id);
             probe(1);

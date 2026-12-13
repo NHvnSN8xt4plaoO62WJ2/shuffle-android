@@ -42,7 +42,7 @@ public final class ViewerActivity extends Activity {
     private HandyKey handy;
     private Button key;
     private boolean foreground, waiting, auto, blocked, retry, visible;
-    private boolean opening;
+    private boolean opening, retryingScript, allowStart;
     int navigation;
     private Preparation check;
     private long started;
@@ -84,6 +84,7 @@ public final class ViewerActivity extends Activity {
         String id=state==null?getIntent().getStringExtra("selected"):state.getString("selected",getIntent().getStringExtra("selected"));
         if(id==null || !id.matches("[0-9]{1,20}")){finish();return;}
         address="https://faptap.net/v/"+id;
+        allowStart=state==null;
         getIntent().putExtra("selected",id);
         history=new History(getApplicationContext(),"history.db");
         handy=new HandyKey(this,getIntent().getBooleanExtra("isolatedCheck",false));
@@ -128,7 +129,7 @@ public final class ViewerActivity extends Activity {
             boolean previous=blocked;
             blocked=true;
             stopProbes();
-            if(web!=null)web.evaluateJavascript("document.querySelectorAll('video').forEach(v=>v.pause())",null);
+            if(web!=null)web.evaluateJavascript("window.__shuffleCancelRetry?.();document.querySelectorAll('video').forEach(v=>v.pause())",null);
             handy.edit(this,()->{
                 key.setText(handy.present()?"Key ✓":"Key");
                 if(web!=null && !isDestroyed() && !isFinishing()){
@@ -194,7 +195,7 @@ public final class ViewerActivity extends Activity {
     }
     private void status(){
         boolean ok=visible && check!=null && check.verified();
-        link.setText(ok?"● Handy ready":retry?"● Offline":leaving?"● Switching":"● Checking");
+        link.setText(ok?"● Handy ready":retry?"● Check failed":leaving?"● Switching":"● Checking");
         link.setTextColor(ok?0xff80e6ce:retry?0xffffb1a3:0xffc7c1d5);
         prev.setEnabled(!leaving&&!previous.isEmpty());
         prev.setAlpha(prev.isEnabled()?1f:.45f);
@@ -252,6 +253,13 @@ public final class ViewerActivity extends Activity {
     private void stylePlayer(){
         if(web==null)return;
         web.evaluateJavascript(PlayerPage.style(clean||immersive,prefs.next()),null);
+    }
+    private void startReadyVideo(){
+        boolean start=allowStart && prefs.autoplay() && foreground && hasWindowFocus() && visible
+                && !leaving && !blocked && check.verified() && matchesPage(web.getUrl());
+        allowStart=false;
+        if(!start)return;
+        web.evaluateJavascript(PlayerPage.autoplay(current()),null);
     }
     @Override public boolean dispatchTouchEvent(MotionEvent e){
         View surface=foreground && visible && !leaving && (clean||immersive||full!=null)?(full==null?web:full):null;
@@ -330,7 +338,10 @@ public final class ViewerActivity extends Activity {
                 if(r.isForMainFrame()){
                     if(status==404||status==410)broken();
                     else fail("FapTap is temporarily unavailable. Tap to retry.");
-                }else if(isSetupFailure(uri,status,r.getMethod()))broken();
+                }else if(isSetupFailure(uri,status,r.getMethod())){
+                    // The fetch wrapper passes the final setup response back to the site.
+                    if(!prefs.retryCsv() || !uri.getPath().contains("/v3/"))broken();
+                }
                 else if(allowed(uri) && uri.getPath().matches("/api/assets/scripts/[0-9]+[.]csv")
                         && (status==404 || status==410))broken();
                 else if("www.handyfeeling.com".equals(uri.getHost()) &&
@@ -451,6 +462,7 @@ public final class ViewerActivity extends Activity {
     private void beginCheck(){
         stopProbes();
         opening=true;
+        retryingScript=false;
         blocked=false;
         retry=false;
         started=android.os.SystemClock.elapsedRealtime();
@@ -484,6 +496,7 @@ public final class ViewerActivity extends Activity {
         +"if(v.currentTime>first+0.08){v.currentTime=first;return 'wait'}}"
         +"if(v.seeking)return 'wait'}"
         +"if(v.preload!=='auto'&&v.readyState<2)v.preload='auto';"
+        +"if(opening&&v.readyState===0&&v.networkState===0&&!v.currentSrc&&!v.src&&!v.srcObject&&!v.querySelector('source[src]'))return 'empty';"
         +"const loaded=v.readyState>=2&&v.videoWidth>0&&v.duration>0;"
         +"if(!v.paused&&!v.seeking&&!v.ended)return (loaded?'playing':'buffer')+Math.round(v.currentTime*1000);"
         +"return loaded?'media':'wait'})";
@@ -524,6 +537,7 @@ public final class ViewerActivity extends Activity {
                     shown=true;
                     reconnects=0;
                     uncover(true);
+                    startReadyVideo();
                     queueChanged();
                 }
                 consecutiveErrors=0;
@@ -546,7 +560,7 @@ public final class ViewerActivity extends Activity {
                 fail("No confirmation from Handy.\nTap to check again.");
                 break;
             case WAIT:
-                cover(check.verified()?"Loading video…":now-started<1500?"Checking video…":"Checking Handy sync…");
+                cover(check.verified()?"Loading video…":retryingScript?"Retrying with Handy hosting…":now-started<1500?"Checking video…":"Checking Handy sync…");
                 schedule(250);
                 break;
         }
@@ -562,6 +576,18 @@ public final class ViewerActivity extends Activity {
             return;
         }
         if(check==null || blocked || leaving || !matchesPage(web.getUrl()))return;
+        if("[Shuffle] manual play".equals(message) && visible && foreground){
+            Toast.makeText(this,"Tap Play to start the video.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if("[Shuffle] retry CSV".equals(message) && !retryingScript){
+            retryingScript=true;
+            check.retryScript(android.os.SystemClock.elapsedRealtime());
+            stage.removeCallbacks(deadline);
+            stage.postDelayed(deadline,30000);
+            schedule(0);
+            return;
+        }
         if("[Shuffle] ended".equals(message) && visible && foreground){
             completed=true;
             if(prefs.next()){
@@ -573,7 +599,9 @@ public final class ViewerActivity extends Activity {
         if(!message.startsWith("[handy]")&&!message.startsWith("[Player]"))return;
         check.message(message,android.os.SystemClock.elapsedRealtime());
         if(check.rejected()){
-            if(message.contains("(400)")||message.contains("http_400")||message.contains("invalid script"))broken();
+            // A failed temporary upload can also return the original 400.
+            boolean badLink=message.contains("(400)")||message.contains("http_400")||message.contains("HTTP_400");
+            if(message.contains("invalid script") || (badLink && !prefs.retryCsv()))broken();
             else setupFailed();
         }
         else if(check.offline() || message.contains("/hssp/setup ") || message.contains("failed to prepare")
@@ -634,6 +662,7 @@ public final class ViewerActivity extends Activity {
             return;
         }
         switched(previousTarget!=null);
+        allowStart=true;
         address="https://faptap.net/v/"+id;
         getIntent().putExtra("selected",id);
         cancelTransition();
@@ -654,6 +683,7 @@ public final class ViewerActivity extends Activity {
     }
     private void fail(String message){
         stopProbes();
+        if(web!=null)web.evaluateJavascript("window.__shuffleCancelRetry?.()",null);
         blocked=true;
         retry=true;
         cover(message);
@@ -687,19 +717,28 @@ public final class ViewerActivity extends Activity {
         };
         if(web==null){close.run();return;}
         stopped=close;
+        Runnable unconfirmed=()->{
+            if(ticket!=transition || isFinishing() || isDestroyed())return;
+            if(next && prefs.autoplay()){
+                if(previousTarget!=null)previous.push(previousTarget);
+                cancelTransition();
+                fail("Handy did not confirm the stop request. Check the device before continuing.");
+            }else close.run();
+        };
         // Keep the page alive while its pause handler sends the stop request.
-        web.evaluateJavascript("(()=>{const active=[...document.querySelectorAll('video')].filter(v=>!v.paused&&!v.ended);active.forEach(v=>v.pause());return active.some(v=>!v.muted||v.id==='player'||!v.autoplay)})()",wasPlaying->{
+        web.evaluateJavascript("(()=>{window.__shuffleCancelRetry?.();const active=[...document.querySelectorAll('video')].filter(v=>!v.paused&&!v.ended);active.forEach(v=>v.pause());return active.some(v=>!v.muted||v.id==='player'||!v.autoplay)})()",wasPlaying->{
             if(ticket!=transition||isFinishing()||isDestroyed())return;
             if(awaitStop || "true".equals(wasPlaying)){
                 advance.setText("Pausing…");
-                stage.postDelayed(close,1500);
+                stage.postDelayed(unconfirmed,2500);
             } else close.run();
         });
-        stage.postDelayed(close,3500);
+        stage.postDelayed(unconfirmed,3500);
     }
     @Override public void onBackPressed(){ if(full!=null)leaveFull(); else if(immersive)fullscreen(false); else leave(false); }
     @Override protected void onPause(){
         foreground=false;
+        allowStart=false;
         if(stage==null){super.onPause();return;}
         playback.pause();
         if(playback.watched()>0||completed)record();
@@ -712,7 +751,7 @@ public final class ViewerActivity extends Activity {
             cancelTransition();
         }
         if(web!=null){
-            web.evaluateJavascript("document.querySelectorAll('video').forEach(v=>v.pause())",null);
+            web.evaluateJavascript("window.__shuffleCancelRetry?.();document.querySelectorAll('video').forEach(v=>v.pause())",null);
             web.onPause();
             CookieManager.getInstance().flush();
         }

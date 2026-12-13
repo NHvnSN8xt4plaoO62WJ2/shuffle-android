@@ -84,11 +84,15 @@ final class Library {
         Switch variety=option(l,"Vary creators",p.variety());
         Switch learned=option(l,"Use watch time",p.learned());
         line(l,"Player",15,GREEN);
+        Switch autoplay=option(l,"Autoplay when Handy is ready",p.autoplay());
+        line(l,"Starts the video and the connected device when you open a video or switch to another one.",13,DIM);
         Switch clean=option(l,"Show only the player",p.clean());
         Switch next=option(l,"Open next video when this one ends",p.next());
         Switch reconnect=option(l,"Reconnect Handy automatically",p.reconnect());
         Switch warm=option(l,"Preload the next two players",p.preload());
         line(l,"Preloading uses extra data while the player is open.",13,DIM);
+        Switch csv=option(l,"Retry HTTP 400 with Handy hosting",p.retryCsv());
+        line(l,"If Handy rejects a script link, upload only the sync CSV to Handy. Anyone with the temporary link can read the CSV until it expires.",13,DIM);
         AlertDialog d=dialog("Settings",l).setNegativeButton("Cancel",null)
                 .setPositiveButton("Save",null).show();
         d.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
@@ -102,8 +106,9 @@ final class Library {
             p.store.edit().putInt("age",days[age.getSelectedItemPosition()]).putInt("min",lo).putInt("max",hi)
                 .putString("likes",plus).putString("avoid",minus).putBoolean("variety",variety.isChecked())
                 .putBoolean("learned",learned.isChecked()).putBoolean("clean",clean.isChecked())
+                .putBoolean("autoplay",autoplay.isChecked())
                 .putBoolean("auto",next.isChecked()).putBoolean("preload",warm.isChecked())
-                .putBoolean("reconnect",reconnect.isChecked()).apply();
+                .putBoolean("reconnect",reconnect.isChecked()).putBoolean("retryCsv",csv.isChecked()).apply();
             h.refilter();Picker.resetCatalog();d.dismiss();updated.run();
         });
         return d;
