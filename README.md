@@ -4,7 +4,7 @@
 
 **Find a fresh FapTap video, check the script and switch tracks without losing your place in the queue.**
 
-[Download the signed APK](https://github.com/NHvnSN8xt4plaoO62WJ2/shuffle-android/releases/download/v1.4.1/Shuffle-1.4.1.apk) · [Release notes](https://github.com/NHvnSN8xt4plaoO62WJ2/shuffle-android/releases/tag/v1.4.1) · [Build from source](docs/BUILD.md)
+[Download the signed APK](https://github.com/NHvnSN8xt4plaoO62WJ2/shuffle-android/releases/download/v1.4.3/Shuffle-1.4.3.apk) · [Release notes](https://github.com/NHvnSN8xt4plaoO62WJ2/shuffle-android/releases/tag/v1.4.3) · [Build from source](docs/BUILD.md)
 
 Android 8.0+ &nbsp; · &nbsp; English &nbsp; · &nbsp; Handy 2 &nbsp; · &nbsp; 18+
 
@@ -22,10 +22,10 @@ Captured on Android with an isolated test profile. The counters are sample sessi
 
 ## First run
 
-1. Download **Shuffle-1.4.1.apk** from [Releases](https://github.com/NHvnSN8xt4plaoO62WJ2/shuffle-android/releases/latest). Open it on Android and approve installation for the source you used if prompted. Existing users can install the signed update over 1.4.
+1. Download **Shuffle-1.4.3.apk** from [Releases](https://github.com/NHvnSN8xt4plaoO62WJ2/shuffle-android/releases/latest). Open it on Android and approve installation for the source you used if prompted. Existing users can install the signed update over a previous signed release.
 2. Connect your Handy to Wi-Fi. Open Shuffle and tap **Shuffle videos**. If the site asks for age confirmation, complete that step yourself.
 3. Tap **Key** in the bottom bar, enter your own Handy connection key and tap **Save**. Shuffle passes it to FapTap in the built-in browser.
-4. Wait for **Handy ready**, then tap Play. The number beside **Next** shows how many candidates have passed the background checks.
+4. Wait for **Handy ready**, then tap Play. For hands-free starts, turn on **Settings → Autoplay when Handy is ready** and save. This can start your connected device automatically. The number beside **Next** shows how many candidates have passed the background checks.
 
 ## Player controls
 
@@ -61,9 +61,13 @@ Open **Settings** on the home screen. Tap **Save** to apply your changes to the 
 | Vary creators | Reduce consecutive picks from the same creators. |
 | Use watch time | Use favorites, longer watches, completions and quick skips to rank similar videos locally. |
 | Show only the player | Hide the surrounding site. The **⋯** menu can switch views for the current session. |
+| Autoplay when Handy is ready | Start playback from the beginning once the video and device are ready. Works on first open and Next. Off by default. |
 | Open next video when this one ends | Advance to the next page after playback ends. Off by default. |
 | Reconnect Handy automatically | Try the same video again after a lost connection, with up to three retries. |
 | Preload the next two players | Trade additional data and memory use for faster switching. Turn this off on a limited connection. |
+| Retry HTTP 400 with Handy hosting | When Handy rejects a v3 script link, try the same script once via temporary hosting. Off by default. |
+
+**Autoplay and Next are separate.** Enable both to advance and start each verified selection automatically. Pausing and seeking stay under your control. If a stop request times out while autoplay is enabled, Shuffle waits for you to check the device.
 
 ## Favorites, history and privacy
 
@@ -73,17 +77,20 @@ Open **Favorites** to replay or remove a saved video. Open **Blocklist** to unbl
 
 Shuffle stores history, preferences and recommendations on the device. It encrypts the saved connection key using Android Keystore and passes it to FapTap for connection. FapTap can keep a separate copy in WebView storage. **Forget** removes Shuffle’s copy only. Clearing Android app storage removes both copies along with all other app data.
 
+**Temporary hosting is optional.** When enabled, a rejected link can trigger one upload of the validated timing CSV to Handy. The upload uses a generic filename and excludes your connection key, the video, its title and browser cookies. Anyone with the temporary link can read the CSV until it expires. Disable **Retry HTTP 400 with Handy hosting** in Settings to stop future uploads.
+
 The app requests internet access. FapTap, its media providers and the Handy service receive the requests needed for playback. Never post a connection key, browser storage, full logs or private screenshots in an issue.
 
 ## Troubleshooting
 
 | What you see | What to try |
 | --- | --- |
-| **HTTP 400** or **Failed to prepare** | Shuffle skips failed preparation attempts and blocks confirmed bad scripts. After repeated failures, check the device and connection before continuing. |
-| **Offline** or no sync confirmation | Check Wi-Fi and the key. Tap the message to retry. If stopping failed, check the physical device before continuing. |
+| **HTTP 400** or **Failed to prepare** | Enable **Retry HTTP 400 with Handy hosting** if you agree to temporary CSV uploads. Shuffle skips videos that still fail. After repeated failures, check the device and connection before continuing. |
+| **Check failed** or no sync confirmation | Check Wi-Fi and the key. Tap the message to retry. If stopping failed, check the physical device before continuing. |
+| Video stays paused | Enable autoplay in Settings and update Android System WebView. Tap Play if the browser blocks automatic playback. |
 | Empty queue | Widen the date range or remove a duration or tag filter. If the site limits requests, wait two minutes. |
 | Slow page switches | Update Android System WebView. Preloading depends on WebView support, network speed and available memory. |
-| Video appears to start late | Version 1.4.1 holds playback during preloading and checks the starting position before revealing the player. Manual seeking remains available after setup. |
+| Video appears to start late | Shuffle holds playback during preloading and checks the starting position before revealing the player. Manual seeking remains available after setup. |
 
 ## Development
 
