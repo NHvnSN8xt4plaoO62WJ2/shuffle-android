@@ -9,6 +9,35 @@ public final class PreparationTest {
     private static void must(boolean v){if(!v)throw new AssertionError("Preparation state");}
     public static void main(String[] args) {
         Preparation p=new Preparation(0);
+        p.message(CONNECTED.replace("api=v3","api=v2"),1386);
+        p.message(FAIL+"Compatibility not checked yet.",1489);
+        must(p.decide("failed",false,1500)==WAIT);
+        p.message(CONNECTED,2397);
+        must(p.decide("media",false,3417)==WAIT);
+        must(p.decide("failed",false,4900)==WAIT);
+        p.message(SETUP,5615);
+        must(p.decide("media",false,5700)==WAIT);
+        must(p.decide("media",false,6000)==SHOW);
+        p=new Preparation(0);
+        p.message(FAIL+"Compatibility not checked yet.",200);
+        must(p.decide("failed",false,3000)==WAIT);
+        must(p.decide("media",false,4800)==WAIT);
+        p.message(CONNECTED,5000);
+        must(p.decide("failed",false,27000)==RETRY);
+        p.message(FAIL+"Request failed (400)",28000);
+        must(p.decide("media",false,28001)==SKIP);
+        p=new Preparation(0);
+        p.message(CONNECTED,500);
+        p.retryScript(20000);
+        must(p.decide("failed",false,27000)==WAIT);
+        p.message(SETUP,31000);
+        must(p.decide("media",false,31100)==WAIT && p.decide("media",false,31400)==SHOW);
+        p=new Preparation(0);
+        p.message(SETUP,5000);
+        must(p.decide("empty",true,5100)==WAIT && p.decide("empty",true,10000)==WAIT);
+        must(p.decide("wait",true,10100)==WAIT && p.decide("empty",true,11000)==WAIT);
+        must(p.decide("empty",true,16000)==SKIP);
+        p=new Preparation(0);
         must(p.decide("media",true,100)==WAIT);
         p.message(CONNECTED,200);
         p.message("[Player] State changed: READY",300);
