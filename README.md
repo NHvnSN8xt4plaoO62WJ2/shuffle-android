@@ -2,6 +2,8 @@
 
 # Shuffle for Android
 
+[![VirusTotal scan of Shuffle 1.4.3 — 0 of 65 vendors flagged the APK](https://img.shields.io/badge/VirusTotal%20v1.4.3-0%2F65%20flagged-238636)](https://www.virustotal.com/gui/file/42f9c24fb90ad75b9163704cf0749c3243e5fef8fc714e97c186df83ad900779)
+
 **Find a fresh FapTap video, check the script and switch tracks without losing your place in the queue.**
 
 [Download the signed APK](https://github.com/NHvnSN8xt4plaoO62WJ2/shuffle-android/releases/download/v1.4.3/Shuffle-1.4.3.apk) · [Release notes](https://github.com/NHvnSN8xt4plaoO62WJ2/shuffle-android/releases/tag/v1.4.3) · [Build from source](docs/BUILD.md)
